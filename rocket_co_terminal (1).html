@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rocket Co. Terminal</title>
+    <!-- Tailwind CSS for responsive container utilities -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Solid black background and #00baed cyan monospace styling */
+        :root {
+            color-scheme: dark;
+        }
+        html, body {
+            background-color: #000000;
+            color: #00baed;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            width: 100%;
+            overflow-x: hidden;
+        }
+        #terminal-root {
+            width: 100%;
+            min-height: 100vh;
+            padding: 0.75rem;
+            box-sizing: border-box;
+            color: #00baed;
+            font-size: 0.875rem;
+            line-height: 1.4;
+        }
+        #terminal-log {
+            margin: 0;
+            padding: 0;
+            color: #00baed;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: inherit;
+        }
+        /* Strictly horizontal single-line prompt that never wraps typed input underneath */
+        .prompt-line {
+            display: flex;
+            align-items: baseline;
+            white-space: nowrap;
+            overflow-x: auto;
+            flex-wrap: nowrap;
+            min-width: 0;
+            width: 100%;
+            color: #00baed;
+        }
+        .prompt-label {
+            flex-shrink: 0;
+            color: #00baed;
+            white-space: pre;
+        }
+        .prompt-input {
+            flex: 1 1 auto;
+            min-width: 12ch;
+            background: transparent;
+            border: none;
+            outline: none;
+            padding: 0;
+            margin: 0;
+            color: #00baed;
+            caret-color: #00baed;
+            font-family: inherit;
+            font-size: inherit;
+            line-height: inherit;
+            white-space: nowrap;
+        }
+        /* Alert crimson override styling for USB hardware unlock */
+        .usb-red-alert {
+            color: #ff2a2a;
+        }
+        body.usb-override-active,
+        body.usb-override-active #terminal-root,
+        body.usb-override-active .prompt-line,
+        body.usb-override-active .prompt-label,
+        body.usb-override-active .prompt-input {
+            color: #ff2a2a;
+            caret-color: #ff2a2a;
+        }
+        .usb-auth-trigger {
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+    </style>
+</head>
+<body class="bg-black text-[#00baed] font-mono w-full min-h-screen overflow-x-hidden">
+    <main id="terminal-root" class="w-full min-h-screen p-3 sm:p-4 text-[#00baed] font-mono">
+        <div id="usb-status-bar" class="mb-2 text-xs opacity-80 select-none">
+            <span>[HW_BUS: USB_STORAGE_MONITOR] </span>
+            <span id="usb-auth-btn" class="usb-auth-trigger" role="button" tabindex="0" title="Authorize USB Storage Key (Ctrl+U)">[AUTHORIZE_USB_KEY]</span>
+            <span id="usb-device-state"> // STATUS: LOCKED</span>
+        </div>
+        <pre id="terminal-log" aria-live="polite"></pre>
+        <div id="active-prompt-container" class="prompt-line hidden" role="group" aria-label="Command prompt">
+            <span id="active-prompt-label" class="prompt-label">Type command here &gt;&gt; </span>
+            <input
+                id="terminal-input"
+                type="text"
+                class="prompt-input"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                aria-label="Terminal command input"
+            />
+        </div>
+    </main>
+
+    <!-- Embedded Rocket Co. boot & lore database payload -->
+    <script id="rocket-co-boot-log" type="text/plain">================================================================================
+ROCKET CO. INTERNAL MAINFRAME // ROCKET_OS_KERNEL v9.4.2-STABLE (BUILD 20060603)
+NODE: RC-HQ-TOWER-01 // CLUSTER: OUTERNET-CENTRAL-CORE // SECURITY: LEVEL-OMEGA
+AUTHORIZATION: BIOMETRIC/VECTOR HASH VERIFIED [CEO_VICTIM_000]
+================================================================================
+
+[00:00:00.001] BOOT_SEQ: Initializing ROCKET_OS_KERNEL on bare-metal vector array...
+[00:00:00.014] CPU_ARCH: 128-Core Hyper-Threaded Flash/Vector Logic Unit (4.80 GHz)
+[00:00:00.029] MEM_TEST: Allocating 2048 TB ECC Framebuffer & Timeline Cache... OK
+[00:00:00.045] NET_IFACE: Binding eth0 -> OUTERNET_BACKBONE (10.0.0.1/8) [LINK UP]
+[00:00:00.062] NET_IFACE: Binding tun0 -> PC_DESKTOP_01_BRIDGE [PASSIVE_LISTENING]
+[00:00:00.088] DRV_LOAD: Loading module `vector_physics_override.ko` ... SUCCESS
+[00:00:00.112] DRV_LOAD: Loading module `timeline_scrub_engine.ko` ... SUCCESS
+[00:00:00.140] DRV_LOAD: Loading module `pixel_decompiler_v4.ko` ... SUCCESS
+[00:00:00.175] SANDBOX_INIT: Booting THE_BOX_SANDBOX_ENGINE (Instance #01)...
+               -> Sub-routine: Neutralization Protocol v4.2 [ARMED]
+               -> Sub-routine: Pixel/Vector Containment Matrix [CALIBRATED]
+               -> Sub-routine: Reality Anchor Field Generator [99.998% STABILITY]
+               -> Sub-routine: Input/Cursor Interference Blocker [ACTIVE]
+[00:00:00.219] STORAGE_MNT: Mounting /dev/nvme0n1p1 -> /rcorp/vault/ (Read/Write)
+[00:00:00.244] STORAGE_MNT: Mounting /dev/nvme1n1p1 -> /rcorp/forensics/ (Read-Only)
+[00:00:00.271] DAEMON_START: rc_telemetry_harvesterd (PID 1042) ... RUNNING
+[00:00:00.298] DAEMON_START: rc_anomaly_tracker_outernetd (PID 1089) ... RUNNING
+[00:00:00.330] WARN: Residual high-energy vector radiation detected in SECTOR-04.
+[00:00:00.351] SYS_READY: All core subsystems operational. Dumping master archives.
+
+--------------------------------------------------------------------------------
+SECTION 01 // PERSONNEL & MERCENARY DIVISION REGISTRY (/rcorp/hr/clearance_db)
+--------------------------------------------------------------------------------
+
+[DIR-000] NAME: VICTIM
+  ROLE: Founder & Chief Executive Officer (Rocket Co.)
+  CLEARANCE: OMEGA-BLACK (Unrestricted Root Access)
+  VECTOR_SIG: 0x000000_SOLID_BLACK_HOLLOW_HEAD_ORIG_2006
+  ORIGIN_NODE: PC-DESKTOP-01 (Adobe Flash MX 2004 Workspace)
+  STATUS: ACTIVE // COMMANDING FROM HQ PENTHOUSE / THE BOX OBSERVATION DECK
+  NOTES: First documented sentient vector entity. Survived repeated deletion,
+         torture, and system resets on 2006-06-03. Escaped to Outernet via
+         early network aperture. Built Rocket Co. infrastructure from scratch.
+         Primary objective: Locate, capture, and neutralize ENT-015 & ENT-001.
+
+[MRC-001] NAME: AGENT (A.K.A. "AGENT SMITH" / LEAD OPERATIVE)
+  ROLE: Director of Field Operations & Head of Mercenary Taskforce
+  CLEARANCE: LEVEL-5 (Tactical & Containment Override)
+  VECTOR_SIG: 0x1A1A1A_DARK_GREY_SHADES_UI_EQUIPPED
+  LOADOUT: UI Manipulator Toolbar (Pause, Crop, Marquee Select, Eyedropper,
+           Move/Transform), Hover-Skiff Interceptor, Neural Restraint Cuffs.
+  STATUS: ACTIVE // ON DUTY
+  NOTES: Highest tactical efficiency rating in Rocket Co. history (99.4%).
+         Capable of real-time spatial manipulation using integrated UI tools.
+         Successfully apprehended ENT-001 and ENT-003 during Operation: WANTED.
+
+[MRC-002] NAME: PRIMAL
+  ROLE: Heavy Assault & Close-Quarters Suppression Specialist
+  CLEARANCE: LEVEL-3 (Field Combat)
+  VECTOR_SIG: 0x5C3A21_BROWN_CAVE_DWELLER_STANCE_SPEAR
+  LOADOUT: High-Density Kinetic Spear, Primal Rage Stance (Morphological
+           mass expansion +240%), Seismic Slam Protocol.
+  STATUS: ACTIVE // STATIONED AT HQ BARRACKS
+  NOTES: Recruited from Outer-Caves sector. Extreme physical durability;
+         withstood direct fire-blast impact from ENT-001 without structural loss.
+
+[MRC-003] NAME: BALLISTA
+  ROLE: Ballistics, Ordinance & High-Velocity Striker
+  CLEARANCE: LEVEL-3 (Field Combat)
+  VECTOR_SIG: 0xD9D9D9_PIXEL_WHITE_8BIT_ARTILLERY_FRAME
+  LOADOUT: Integrated Arm-Cannon, Micro-Missile Pods, Rail-Sniper Rifle,
+           Self-Propelled Jet Thrusters, Cluster Bomb Matrix.
+  STATUS: ACTIVE // STATIONED AT HQ ARMORY
+  NOTES: Retains low-resolution pixel-frame physics engine, granting erratic
+         high-speed dash frames and instantaneous weapon materialization.
+
+[MRC-004] NAME: HAZARD
+  ROLE: Chemical, Thermal & Environmental Area-Denial Operative
+  CLEARANCE: LEVEL-3 (Field Combat)
+  VECTOR_SIG: 0x2B2B2B_PICTOGRAM_SIGNAGE_BODY_WHITE_CORE
+  LOADOUT: Toxic Sludge Emitters, High-Voltage Arc Generators, Cryo-Foam
+           Dispensers, Caution-Sign Kinetic Shields, Flame-Jet Nozzles.
+  STATUS: ACTIVE // STATIONED AT HQ CONTAINMENT WING
+  NOTES: Body structure mimics standardized safety-signage iconography.
+         Immune to corrosive, thermal, and electrical feedback loops.
+
+[DIV-R&D] ROCKET CO. RESEARCH & DEVELOPMENT LABS (SUB-LEVELS B1-B9)
+  LEAD_SCIENTIST: DR. VECTOR_09 (Clearance Level-4)
+  ACTIVE_PROJECTS:
+    - PRJ-01: Memory Extraction & Replay Visualizer (Status: DEPLOYED)
+    - PRJ-02: Anti-Pyrokinesis & Laser Dampening Plating (Status: DEPLOYED)
+    - PRJ-03: Artificial Cursor Emulation & Rigging (Status: PROTOTYPE)
+    - PRJ-04: ViraBot Code Reverse-Engineering (Status: QUARANTINED)
+
+--------------------------------------------------------------------------------
+SECTION 02 // COMPLETE ENTITY & ANOMALY MASTER DATABASE (/rcorp/vault/entities)
+--------------------------------------------------------------------------------
+
+>>> RECORD: ENT-000
+    DESIGNATION: VICTIM
+    CLASSIFICATION: Originary Sentient Vector / Humanoid Stick-Figure
+    THREAT_RATING: CLASS-S (STRATEGIC / COMMAND)
+    CURRENT_STATUS: ACTIVE [CEO - ROCKET CO.]
+    ABILITIES: Peak human-equivalent agility, tactical mastery, absolute
+               proficiency with Rocket Co. containment & UI manipulation tech.
+    CONTAINMENT_NOTES: Self-governing entity. Do not apply restraint protocols.
+
+>>> RECORD: ENT-001
+    DESIGNATION: THE CHOSEN ONE (TCO)
+    CLASSIFICATION: Rogue Super-Entity / Hollow-Headed Black Vector
+    THREAT_RATING: CLASS-X (APOCALYPTIC / EXISTENTIAL)
+    CURRENT_STATUS: CONTAINED [LOCKED INSIDE THE_BOX_SANDBOX_01]
+    ABILITIES: Supersonic flight, high-intensity ocular laser beams, pyrokinesis,
+               electrokinesis, cryokinesis, weather manipulation, extreme blunt
+               durability, raw code-level resistance to standard deletion.
+    HEX_SIGNATURE: 0x000000_HOLLOW_CORE_OVERCLOCKED_FLAG_TRUE
+    CONTAINMENT_NOTES: Apprehended following aerial pursuit across Outernet
+               Caves and City Sector. Currently depowered inside The Box via
+               dynamic environment rewriting and multi-agent suppression.
+
+>>> RECORD: ENT-002
+    DESIGNATION: THE DARK LORD (TDL)
+    CLASSIFICATION: Rogue Super-Entity / Hollow-Headed Crimson Vector
+    THREAT_RATING: CLASS-X (APOCALYPTIC / EXISTENTIAL)
+    CURRENT_STATUS: PRESUMED DESTROYED / SIGNAL LOST (UNCONFIRMED)
+    ABILITIES: Crimson energy projection, explosive fireballs, supersonic
+               flight, ViraBand hardware integration, Vira-Blade manifestation,
+               malware swarm orchestration.
+    HEX_SIGNATURE: 0xCC0000_CRIMSON_HOLLOW_CORE_VIRA_SYNC
+    CONTAINMENT_NOTES: Created by ENT-015 on 2011-10-02 specifically to destroy
+               ENT-001. Vaporized in energy shockwave caused by ENT-003 at
+               The Showdown Crater. Body never recovered; continuous scan active.
+
+>>> RECORD: ENT-003
+    DESIGNATION: THE SECOND COMING (A.K.A. "ORANGE")
+    CLASSIFICATION: Awakened Anomaly / Hollow-Headed Orange Vector
+    THREAT_RATING: CLASS-X+ (UNQUANTIFIABLE / LATENT AWAKENING)
+    CURRENT_STATUS: DETAINED [ISOLATION CELL B-04 // OBSERVATION]
+    ABILITIES:
+      - BASE_STATE: Master hand-to-hand martial artist, pencil/brush creation
+        abilities (can draw living constructs and weapons), high-level
+        Minecraft combat proficiency, physics/math conceptual manipulation.
+      - AWAKENED_STATE: Green ocular & aura luminescence, hypersonic flight,
+        telekinetic entity suspension, devastating emerald energy beams,
+        full immunity to ViraBot code corruption.
+    HEX_SIGNATURE: 0xFF6600_ORANGE_HOLLOW_CORE_DORMANT_GOD_FLAG
+    CONTAINMENT_NOTES: Captured alongside ENT-001. Subject exhibits zero
+               conscious recollection of Awakened State events at Showdown Crater.
+
+>>> RECORD: ENT-004 TO ENT-007
+    DESIGNATION: STICK GANG CLUSTER (RED, BLUE, GREEN, YELLOW)
+    CLASSIFICATION: Solid-Headed Colored Vectors (Civilian Cluster)
+    THREAT_RATING: CLASS-B+ (COORDINATED COMBAT & ENGINEERING)
+    CURRENT_STATUS: AT LARGE [PC-DESKTOP-01 / OUTERNET TRANSIT]
+    CONTAINMENT_NOTES: High tactical synergy. Yellow demonstrates command-block
+                       and Redstone engineering capabilities.
+
+>>> RECORD: ENT-015
+    DESIGNATION: ALAN (A.K.A. "THE ANIMATOR" / "NOOGAI3")
+    CLASSIFICATION: External Higher-Dimensional Operator (Cursor Avatar)
+    THREAT_RATING: CLASS-OMEGA (PRIMARY TARGET // ARCHITECT)
+    CURRENT_STATUS: ACTIVE [EXTERNAL HOST: PC-DESKTOP-01]
+    ABILITIES: Direct canvas drawing/erasing, Lasso/Selection tool restraint,
+               Task Manager process termination, system reboot, folder/file
+               manipulation, creator of ENT-000, ENT-001, ENT-002, ENT-003.
+    HEX_SIGNATURE: 0xFFFFFF_WIN_CURSOR_POINTER_EXT_HOST
+    CONTAINMENT_NOTES: Cannot be directly apprehended by standard physical
+               units due to dimensional boundary (Host OS vs Outernet).
+
+--------------------------------------------------------------------------------
+SECTION 03 // ARTIFACTS & CONTAINMENT SYSTEMS (/rcorp/vault/artifacts)
+--------------------------------------------------------------------------------
+
+[ART-001] VIRABOT SWARM (VIRABOT.EXE) - Eradicated at Showdown Crater.
+[ART-002] VIRABAND WRISTBANDS - Destroyed during ENT-002 / ENT-003 clash.
+[ART-003] PAUSE-GUN & UI MANIPULATOR TOOLBAR - Standard issue for MRC-001.
+[ART-004] VECTOR LASSO & RESTRAINT GRID - Deployed in field operations.
+[ART-005] THE BOX ARENA (SANDBOX INSTANCE #01) - Currently holding ENT-001.
+
+--------------------------------------------------------------------------------
+SECTION 04 // CHRONOLOGICAL INCIDENT LOGS (/rcorp/forensics/logs)
+--------------------------------------------------------------------------------
+
+[LOG_2006_06_03_14:22:09] INCIDENT: GENESIS_ZERO (AvA 1) - ENT-000 origin event.
+[LOG_2007_03_15_18:05:41] INCIDENT: CHOSEN_UPRISING (AvA 2) - ENT-001 creation.
+[LOG_2011_10_02_21:11:00] INCIDENT: SYSTEM_ANNIHILATION (AvA 3) - BSOD breakout.
+[LOG_2014_10_02_16:40:12] INCIDENT: SECOND_COMING_AWAKENING (AvA 4) - Truce logged.
+[LOG_2020_10_24_19:15:33] INCIDENT: VIRABOT_OUTBREAK & SHOWDOWN (AvA 5) - Crater.
+[LOG_2023_04_29_11:02:18] INCIDENT: OPERATION_WANTED (AvA 6 P1) - ENT-001 captured.
+[LOG_2023_11_04_15:48:50] INCIDENT: THE_BOX_INTERROGATION (AvA 6 P2) - Verified.
+
+================================================================================
+END OF ARCHIVE DUMP // ALL RECORDS VERIFIED // CONNECTION HELD OPEN
+AWAITING COMMAND INPUT FROM [CEO_VICTIM_000]...
+================================================================================</script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            "use strict";
+
+            // Timing & terminal constants
+            const POST_STREAM_DELAY_MS = 6000;
+            const SLOW_TYPE_INTERVAL_MS = 38;
+            const RESPONSE_TYPE_INTERVAL_MS = 18;
+            const FAST_STREAM_INTERVAL_MS = 6;
+            const CHARS_PER_FAST_TICK = 48;
+            const PROMPT_TEXT = "Type command here >> ";
+            const CONSOLE_BANNER =
+                "\n================================================================================\n" +
+                "Console enable:\n";
+
+            const TCO_DOSSIER =
+                "SUBJECT: The Chosen One (Alias: NO ONE)\n" +
+                "CLASSIFICATION: High-Threat Black Stick Figure | Origin: AlanPC\n\n" +
+                "* History: Initially a rogue entity who allied with The Dark Lord to devastate digital networks, he later defected to neutralize the ViraBot threat and assist The Second Coming before being apprehended by Rocket Corp mercenaries and stripped of his abilities under the designation NO ONE.\n" +
+                "* Abilities: Sustained flight, short-range teleportation, ocular laser projection, advanced close-quarters combat, and elemental manipulation (fire, ice, lightning, wind).\n" +
+                "* Vulnerabilities: Susceptible to specialized containment tech, antivirus countermeasures, and identity/name alteration protocols.";
+
+            const TDL_DOSSIER =
+                "SUBJECT: The Dark Lord (Alias: TDL)\n" +
+                "CLASSIFICATION: Class-X Hostile Crimson Stick Figure | Origin: AlanPC (Created specifically to eliminate The Chosen One)\n" +
+                "STATUS: Hostile / Presumed Neutralized (Last confirmed engagement: Outernet)\n\n" +
+                "* Profile: Crimson hollow-headed stick figure. Initially engineered to hunt TCO, he instead forged an alliance with him, launching widespread cyber-destruction across AlanPC and the Outernet—including the Newgrounds incident that resulted in Mitsi's death. Later developed the ViraBot virus and Virabands to purge the Outernet, turning against TCO before being defeated by an awakened The Second Coming.\n" +
+                "* Capabilities: Flight, plasma/fireball projection, energy blades, Viraband deletion weapons, ViraBot command, and high-tier close-quarters combat.\n" +
+                "* Vulnerabilities: Overreliance on Viraband hardware and vulnerability to awakened data-restoration/energy attacks.";
+
+            const TSC_DOSSIER =
+                "SUBJECT: The Second Coming (Alias: TSC / Orange)\n" +
+                "CLASSIFICATION: Class-X+ Latent Anomaly | Origin: AlanPC\n\n" +
+                "* History: Hollow-headed orange stick figure linked to the Fighting Stick Figures and designated by Rocket Corp intelligence as a high-tier anomaly; despite dormant baseline behavior, he neutralized The Dark Lord's ViraBot threat and intervened during Rocket Corp containment operations to assist The Chosen One.\n" +
+                "* Capabilities: Unparalleled latent energy projection, telekinesis, flight, close-quarters mastery, and creation/animation powers through the cursor tool.\n" +
+                "* Weaknesses: Dormant state limits output until awakened, and prolonged exertion results in exhaustion.";
+
+            const FSF_DOSSIER =
+                "GROUP DESIGNATION: Fighting Stick Figures (Alias: FSF / Stick Gang)\n" +
+                "CLASSIFICATION: Class-B+ Coordinated Vector Squad | Origin: sticksfight.com (Relocated to AlanPC)\n" +
+                "COMPOSITION: 4 Solid-Headed Units (Yellow, Red, Green, Blue) — Allied with The Second Coming\n\n" +
+                "* History: Four-unit combat squad originally sourced from the sticksfight.com web domain before migrating to AlanPC, where they established permanent co-residence and operational alignment with The Second Coming. Repeatedly observed traversing Outernet transit corridors and countering high-threat system anomalies.\n" +
+                "* Capabilities: High-synergy close-quarters squad tactics, rapid weapon/environmental improvisation, advanced redstone/command-block engineering, and anomalous system-tool proficiency.\n" +
+                "* Vulnerabilities: Standard baseline vector durability; lack innate energy projection or flight without external artifacts or system interfaces.";
+
+            const YELLOW_DOSSIER =
+                "SUBJECT: Yellow (Unit Designation: ENT-007 / FSF-01)\n" +
+                "CLASSIFICATION: Class-B+ Technical & Combat Specialist | Origin: sticksfight.com / AlanPC\n\n" +
+                "* History: Solid-headed yellow stick figure operating as the primary systems architect and tactical analyst of the Fighting Stick Figures squad following relocation from sticksfight.com to AlanPC alongside The Second Coming.\n" +
+                "* Capabilities: Advanced system engineering, redstone and command-block architecture, staff combat proficiency, rapid mechanical fabrication, and analytical battlefield tactics.\n" +
+                "* Weaknesses: Standard physical vector durability and occasional over-reliance on technical apparatus during sudden close-range ambushes.";
+
+            const RED_DOSSIER =
+                "SUBJECT: Red (Unit Designation: ENT-004 / FSF-02)\n" +
+                "CLASSIFICATION: Class-B+ Vanguard & Beast Handler | Origin: sticksfight.com / AlanPC\n\n" +
+                "* History: Solid-headed red stick figure serving as the front-line vanguard of the Fighting Stick Figures squad, operating out of AlanPC with close operational ties to The Second Coming.\n" +
+                "* Capabilities: High-agility melee combat, rapid close-quarters improvisation, and anomalous affinity/command over digital fauna and non-vector entities.\n" +
+                "* Weaknesses: Impulsive engagement patterns, standard physical durability, and heightened susceptibility to external possession or entity hijacking.";
+
+            const GREEN_DOSSIER =
+                "SUBJECT: Green (Unit Designation: ENT-006 / FSF-03)\n" +
+                "CLASSIFICATION: Class-B+ All-Rounder & Acoustic Specialist | Origin: sticksfight.com / AlanPC\n\n" +
+                "* History: Solid-headed green stick figure functioning as a versatile front-line combatant and squad coordinator within the Fighting Stick Figures unit on AlanPC.\n" +
+                "* Capabilities: Balanced martial arts mastery, unconventional utility combat (fishing-rod grappling and acoustic/musical-instrument shockwaves), high adaptability, and squad morale coordination.\n" +
+                "* Weaknesses: Standard physical vector durability and occasional overconfidence during isolated solo engagements.";
+
+            const BLUE_DOSSIER =
+                "SUBJECT: Blue (Unit Designation: ENT-005 / FSF-04)\n" +
+                "CLASSIFICATION: Class-B+ Ranged Combatant & Alchemist | Origin: sticksfight.com / AlanPC\n\n" +
+                "* History: Solid-headed blue stick figure providing long-range fire support, chemical synthesis, and resource logistics for the Fighting Stick Figures squad on AlanPC.\n" +
+                "* Capabilities: Precision high-velocity archery, rapid potion and chemical synthesis, tactical area-denial brewing, and automated resource/agricultural logistics.\n" +
+                "* Weaknesses: Standard physical vector durability and severe cognitive fixation/distraction triggered by exposure to Nether Wart specimens.";
+
+            const KING_ORANGE_DOSSIER =
+                "SUBJECT: King Orange (Unit Designation: ENT-011 / Sovereign Rogue)\n" +
+                "CLASSIFICATION: Class-X Sovereign Tactical Threat | Origin: Outernet (Minecraft Simulation Sector)\n" +
+                "STATUS: Pacified / Non-Hostile (Residing in Outernet Simulation Sector)\n\n" +
+                "* History: Tall solid-headed orange stick figure wearing a golden crown. Following the loss of his son (Gold) inside a malfunctioning Minecraft arcade simulation, he initiated an extremist campaign to acquire a Command Block and weaponize the Block Sceptre to annihilate the Minecraft system before standing down after intervention by Purple and the AlanPC squad.\n" +
+                "* Capabilities: Master-level close-quarters combat, architectural engineering of the Block Sceptre, dual-icon energy manipulation, gravitational vortex generation, and reality-level block control.\n" +
+                "* Vulnerabilities: Standard physical vector durability when disarmed of the Block Sceptre and psychological vulnerability tied to paternal grief.";
+
+            const PURPLE_DOSSIER =
+                "SUBJECT: Purple (Unit Designation: ENT-012 / Outernet Operative)\n" +
+                "CLASSIFICATION: Class-B+ Agile Recon & Aerial Combatant | Origin: Outernet\n" +
+                "STATUS: Active / Allied with King Orange & AlanPC Squad\n\n" +
+                "* History: Solid-headed purple stick figure marked by paternal abandonment and repeated defections while seeking validation, briefly serving under King Orange during the Minecraft Command Block crisis before reconciling with him and aligning with the Fighting Stick Figures.\n" +
+                "* Capabilities: High-velocity aerial combat via Elytra flight hardware, precision archery, rapid parkour traversal, close-quarters agility, and Minecraft tactical proficiency.\n" +
+                "* Vulnerabilities: Standard baseline vector durability, reliance on external flight/combat equipment, and historical susceptibility to emotional manipulation.";
+
+            const COMMAND_BLOCK_DOSSIER =
+                "ARTIFACT: Command Block (Designation: ART-008 / Root Execution Cube)\n" +
+                "CLASSIFICATION: Class-Omega Reality-Script Execution Matrix | Origin: Minecraft System Core\n" +
+                "STATUS: Contained / Restricted Access (Outernet Simulation Sector)\n\n" +
+                "* Summary: Programmable cubic data-construct capable of parsing and executing root-level console commands directly upon surrounding physical and digital matter within Outernet and host-linked environments.\n" +
+                "* Properties: Instantaneous entity summoning, teleportation, environmental rewriting, matter deletion (/kill), physics alteration, and continuous loop execution when mounted into compatible focal conduits.\n" +
+                "* Containment Notes: Requires administrative syntax knowledge or specialized mounting hardware (such as the Block Sceptre) to channel output; unshielded feedback loops risk catastrophic dimensional collapse.";
+
+            const BLOCK_SCEPTRE_DOSSIER =
+                "ARTIFACT: Block Sceptre (Designation: ART-009 / Sovereign Conduit Staff)\n" +
+                "CLASSIFICATION: Class-X+ Modular Reality-Manipulation Weapon | Origin: Custom-Forged by King Orange (Outernet)\n" +
+                "STATUS: Decommissioned / Under Remote Observation\n\n" +
+                "* Summary: Custom-engineered dark metallic staff fitted with a top-mounted socket designed to house and amplify Minecraft block icons or a Command Block, translating static block properties into active offensive and structural projection beams.\n" +
+                "* Properties: Instantaneous block-matter generation, energy beam projection, gravitational black-hole singularity manifestation (when socketed with a Command Block), entity absorption, and adaptive material shielding.\n" +
+                "* Containment Notes: High threat output depends entirely on the socketed core; forcible extraction of the mounted block or Command Block immediately neutralizes all anomalous functions.";
+
+            const MINECRAFT_BLOCKS_DOSSIER =
+                "ANOMALY CLASS: Minecraft Blocks (Designation: ART-010 / Voxel Matter Constructs)\n" +
+                "CLASSIFICATION: Class-A Variable-Physics Cubic Matter | Origin: Minecraft Game Engine / AlanPC Interface\n" +
+                "STATUS: Widespread Across Outernet & AlanPC Transit Nodes\n\n" +
+                "* Summary: Standardized 1x1x1 cubic voxel units extracted from the Minecraft engine that retain discrete material, chemical, redstone, and gravitational properties when materialized inside host operating systems or the Outernet.\n" +
+                "* Properties: Selective defiance of standard gravity, modular structural stacking, redstone signal conduction, explosive yield (TNT), fluid generation, and inventory-stack compression.\n" +
+                "* Containment Notes: Individual blocks remain bound by Minecraft interaction rules and can be broken, mined, or overwritten via root Command Block scripts or system-level deletion tools.";
+
+            const PHOTOSHOP_TOOLS_DOSSIER =
+                "ARTIFACT SUITE: Photoshop Tools (Alias: PsT | Designation: ART-011 / Adobe Raster-Vector Arsenal)\n" +
+                "CLASSIFICATION: Class-S Host-Interface Manipulation Instruments | Origin: Adobe Photoshop (AlanPC)\n" +
+                "STATUS: Active on Host Node AlanPC (Unauthorized Field Deployment Logged)\n\n" +
+                "* Summary: Interactive graphic-editing toolbar instruments weaponized by sentient vectors during host-system skirmishes on AlanPC, enabling direct real-time alteration of pixels, geometry, and entity states.\n" +
+                "* Properties: Eraser and Brush matter deletion/creation, Lasso and Marquee spatial restraint, Clone Stamp entity duplication, Burn/Dodge thermal-optical damage, and Eyedropper property sampling.\n" +
+                "* Containment Notes: Functionality is tethered to active host-application memory and canvas boundaries; susceptible to process termination or host system reboot.";
+
+            const MITSI_DOSSIER =
+                "SUBJECT DOSSIER: Mitsi\n" +
+                "Classification: Non-Combatant Entity / Rocket Corp Co-Founder\n" +
+                "Origin: Newgrounds Digital Sector\n" +
+                "Status: Deceased\n" +
+                "Summary: Co-founder of Rocket Corp alongside Victim who architected early Outernet community infrastructure before being terminated during TDL's Newgrounds incursion.\n" +
+                "Capabilities: Organizational leadership, digital infrastructure engineering, and diplomatic coordination.\n" +
+                "Vulnerabilities: Complete lack of combat augmentations or defensive data manipulation against Vira-class weaponry.";
+
+            const VICTIM_DOSSIER =
+                "SUBJECT DOSSIER: Victim (Executive Override: H4CK3R)\n" +
+                "Classification: Class-S Anomaly / Rocket Corp CEO & Founder\n" +
+                "Origin: AlanPC\n" +
+                "Status: Active (Commanding Rocket Corp Operations)\n" +
+                "Summary: First sentient stick-figure entity compiled on AlanPC who escaped to found Rocket Corp and directs capture operations against TCO and AlanPC assets.\n" +
+                "Capabilities: Master tactical command, box-containment engineering, cursor/system parameter manipulation via The Box, and H4CK3R administrative overrides.\n" +
+                "Vulnerabilities: Baseline physical durability outside containment infrastructure and strategic fixation on AlanPC retaliation.";
+
+            const AIM_AOL_DOSSIER =
+                "SUBJECT DOSSIER: AIM AOL (AOL Instant Messenger)\n" +
+                "Classification: Legacy Communication Utility / Early AlanPC Combatant\n" +
+                "Origin: AlanPC\n" +
+                "Status: Terminated / Archived\n" +
+                "Summary: Sentient instant-messaging client daemon active on AlanPC that briefly defended the host environment during the initial TCO outbreak before being overwhelmed.\n" +
+                "Capabilities: Rapid text-based projectile generation, window-frame traversal, and legacy network packet signaling.\n" +
+                "Vulnerabilities: Outdated software architecture, low structural durability against pyrokinetic or laser discharges, and susceptibility to process termination.";
+
+            const FIREFOX_DOSSIER =
+                "SUBJECT DOSSIER: The Firefox (Mozilla Firefox)\n" +
+                "Classification: Autonomous Browser Guardian / Beast-Class Process\n" +
+                "Origin: AlanPC\n" +
+                "Status: Terminated / Recompiled\n" +
+                "Summary: Heavy canine-form web browser construct deployed on AlanPC to intercept TCO during the first containment breach before being overpowered in combat.\n" +
+                "Capabilities: High-velocity charge attacks, intense thermal flame projection, heavy armor plating, and autonomous threat tracking.\n" +
+                "Vulnerabilities: Limited aerial mobility, vulnerability to sustained high-output ocular laser beams, and reliance on host browser process integrity.";
+
+            const ALAN_BECKER_DOSSIER =
+                "SUBJECT DOSSIER: Alan Becker (System Handle: noogai3)\n" +
+                "Classification: Prime Creator Entity / External System Operator\n" +
+                "Origin: Host Workstation (AlanPC)\n" +
+                "Status: Active (External Host Operator)\n" +
+                "Summary: Human workstation operator responsible for compiling Victim, TCO, TDL, and TSC on AlanPC, now maintaining cooperative coexistence with TSC and the FSF.\n" +
+                "Capabilities: Direct cursor manipulation, Adobe Animate/Flash compilation and erasure tools, system-level process termination, and network administration.\n" +
+                "Vulnerabilities: Confined to external host interface where cursor constructs can be intercepted, frozen, or destroyed by Class-S anomalies and Rocket Corp tech.";
+
+            const HAZARD_DOSSIER =
+                "SUBJECT DOSSIER: Hazard\n" +
+                "Classification: Rocket Corp Field Operative / Mercenary Squad\n" +
+                "Origin: Outernet (Pictogram Sector)\n" +
+                "Status: Active (Rocket Corp Containment Division)\n" +
+                "Summary: Senior field enforcer constructed from safety-signage geometry contracted by Rocket Corp for high-risk anomaly retrieval, including the capture of TCO.\n" +
+                "Capabilities: Generation of hazardous environmental constructs (electrical arcs, falling debris, chemical/radiation zones), ranged hazard projectiles, and squad tactics.\n" +
+                "Vulnerabilities: Reliance on environmental hazard manifestation and reduced defensive durability against overwhelming area-of-effect force when isolated.";
+
+            const PRIMAL_DOSSIER =
+                "SUBJECT DOSSIER: Primal\n" +
+                "Classification: Rocket Corp Field Operative / Heavy Vanguard\n" +
+                "Origin: Outernet (Prehistoric Archive Sector)\n" +
+                "Status: Active (Rocket Corp Containment Division)\n" +
+                "Summary: Heavy assault mercenary displaying primitive ochre-toned morphology employed by Rocket Corp for direct physical suppression of Class-S targets.\n" +
+                "Capabilities: Extreme physical strength, seismic ground-slam shockwaves, primal spear/club manifestation, and a berserker state amplifying speed and durability.\n" +
+                "Vulnerabilities: Short-to-medium engagement range and reduced tactical restraint during berserker escalation.";
+
+            const BALLISTA_DOSSIER =
+                "SUBJECT DOSSIER: Ballista\n" +
+                "Classification: Rocket Corp Field Operative / Heavy Artillery Specialist\n" +
+                "Origin: Outernet (Retro Pixel Sector)\n" +
+                "Status: Active (Rocket Corp Containment Division)\n" +
+                "Summary: Compact monochrome pixel-art mercenary serving in Rocket Corp's primary retrieval unit capable of rapid transformation into heavy ballistic weaponry.\n" +
+                "Capabilities: Instantaneous morphing into siege ballistas, rapid-fire railguns, energy cannons, and piercing kinetic bolts with high-precision suppression fire.\n" +
+                "Vulnerabilities: Light melee frame when not deployed in artillery configuration and susceptibility to close-quarters rush tactics.";
+
+            const ALL_DOSSIERS = [
+                TCO_DOSSIER,
+                TDL_DOSSIER,
+                TSC_DOSSIER,
+                FSF_DOSSIER,
+                YELLOW_DOSSIER,
+                RED_DOSSIER,
+                GREEN_DOSSIER,
+                BLUE_DOSSIER,
+                KING_ORANGE_DOSSIER,
+                PURPLE_DOSSIER,
+                COMMAND_BLOCK_DOSSIER,
+                BLOCK_SCEPTRE_DOSSIER,
+                MINECRAFT_BLOCKS_DOSSIER,
+                PHOTOSHOP_TOOLS_DOSSIER,
+                MITSI_DOSSIER,
+                VICTIM_DOSSIER,
+                AIM_AOL_DOSSIER,
+                FIREFOX_DOSSIER,
+                ALAN_BECKER_DOSSIER,
+                HAZARD_DOSSIER,
+                PRIMAL_DOSSIER,
+                BALLISTA_DOSSIER
+            ];
+
+            // DOM element references
+            const logEl = document.getElementById("terminal-log");
+            const promptContainerEl = document.getElementById("active-prompt-container");
+            const inputEl = document.getElementById("terminal-input");
+            const bootPayloadEl = document.getElementById("rocket-co-boot-log");
+            const usbAuthBtnEl = document.getElementById("usb-auth-btn");
+            const usbDeviceStateEl = document.getElementById("usb-device-state");
+
+            // Runtime state
+            let autoScrollEnabled = true;
+            let consoleReady = false;
+            let usbOverrideActive = false;
+            let activeUsbDevice = null;
+            let connectedUsbDevices = [];
+            let streamTimerId = null;
+            let delayTimerId = null;
+            let slowTypeTimerId = null;
+            let responseTypeTimerId = null;
+
+            /**
+             * Appends text to the terminal log, optionally wrapping it in an alert-red span.
+             */
+            function appendLogText(text, isRedAlert) {
+                if (!logEl || !text) return;
+                if (isRedAlert) {
+                    const span = document.createElement("span");
+                    span.className = "usb-red-alert";
+                    span.textContent = text;
+                    logEl.appendChild(span);
+                } else {
+                    logEl.appendChild(document.createTextNode(text));
+                }
+            }
+
+            /**
+             * Scrolls the window to the bottom when auto-scroll is active.
+             */
+            function smartScrollToBottom() {
+                if (!autoScrollEnabled) return;
+                window.scrollTo(0, document.documentElement.scrollHeight || document.body.scrollHeight);
+            }
+
+            /**
+             * Safely focuses the terminal command input without jumping scroll position.
+             */
+            function focusInput() {
+                if (!inputEl || promptContainerEl.classList.contains("hidden")) return;
+                try {
+                    inputEl.focus({ preventScroll: true });
+                } catch (_) {
+                    inputEl.focus();
+                }
+            }
+
+            /**
+             * Renders a non-intrusive fallback error message inside the terminal log.
+             */
+            function renderFallbackError(err) {
+                const msg = err && err.message ? err.message : String(err || "Unknown runtime error");
+                appendLogText("\n[SYS_ERR] " + msg + "\n", true);
+                smartScrollToBottom();
+            }
+
+            /**
+             * Checks whether a WebUSB device advertises a Mass Storage interface (classCode === 8)
+             * or appears to be a storage device.
+             */
+            function isUsbStorageDevice(device) {
+                if (!device) return false;
+                try {
+                    if (device.deviceClass === 8) return true;
+                    const configs = Array.isArray(device.configurations) ? device.configurations : [];
+                    for (let i = 0; i < configs.length; i++) {
+                        const interfaces = Array.isArray(configs[i].interfaces) ? configs[i].interfaces : [];
+                        for (let j = 0; j < interfaces.length; j++) {
+                            const alternates = Array.isArray(interfaces[j].alternates) ? interfaces[j].alternates : [];
+                            for (let k = 0; k < alternates.length; k++) {
+                                if (alternates[k].interfaceClass === 8) {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                    const name = ((device.productName || "") + " " + (device.manufacturerName || "")).toLowerCase();
+                    if (name.includes("storage") || name.includes("flash") || name.includes("disk") || name.includes("usb")) {
+                        return true;
+                    }
+                    return true;
+                } catch (_) {
+                    return true;
+                }
+            }
+
+            /**
+             * Types out a string character-by-character into the terminal log.
+             */
+            function typeOutText(text, intervalMs, onComplete, isRedAlert) {
+                let idx = 0;
+                const total = text.length;
+
+                function step() {
+                    try {
+                        if (idx < total) {
+                            const stepSize = intervalMs <= 4 ? 12 : 1;
+                            const nextIdx = Math.min(idx + stepSize, total);
+                            appendLogText(text.slice(idx, nextIdx), isRedAlert);
+                            idx = nextIdx;
+                            smartScrollToBottom();
+                            responseTypeTimerId = window.setTimeout(step, intervalMs);
+                        } else {
+                            responseTypeTimerId = null;
+                            if (typeof onComplete === "function") {
+                                onComplete();
+                            }
+                        }
+                    } catch (err) {
+                        renderFallbackError(err);
+                    }
+                }
+
+                step();
+            }
+
+            /**
+             * Refreshes the list of currently known/connected WebUSB devices via navigator.usb.getDevices().
+             */
+            async function refreshConnectedUsbDevices() {
+                try {
+                    if (!navigator.usb || typeof navigator.usb.getDevices !== "function") {
+                        return [];
+                    }
+                    const devices = await navigator.usb.getDevices();
+                    connectedUsbDevices = Array.isArray(devices) ? devices : [];
+                    return connectedUsbDevices;
+                } catch (_) {
+                    return connectedUsbDevices;
+                }
+            }
+
+            /**
+             * Evaluates whether a USB device / storage medium is currently connected or authorized.
+             */
+            async function checkUsbDevicePresent() {
+                try {
+                    const devices = await refreshConnectedUsbDevices();
+                    if (Array.isArray(devices) && devices.length > 0) {
+                        const storageDevice = devices.find(isUsbStorageDevice) || devices[0];
+                        return storageDevice || null;
+                    }
+                    if (activeUsbDevice) {
+                        return activeUsbDevice;
+                    }
+                    return null;
+                } catch (_) {
+                    return activeUsbDevice || null;
+                }
+            }
+
+            /**
+             * Activates USB Hardware Override mode when a USB storage device is connected,
+             * switching the terminal to alert red (#ff2a2a) and dumping all classified dossiers.
+             */
+            function triggerUsbStorageOverride(device) {
+                try {
+                    if (usbOverrideActive && activeUsbDevice === device) return;
+                    activeUsbDevice = device || { productName: "USB_MASS_STORAGE_DEVICE" };
+                    usbOverrideActive = true;
+                    document.body.classList.add("usb-override-active");
+
+                    const devLabel = (activeUsbDevice.productName || "USB_STORAGE_KEY").toUpperCase();
+                    if (usbDeviceStateEl) {
+                        usbDeviceStateEl.textContent = " // STATUS: OVERRIDE_ACTIVE [" + devLabel + "]";
+                    }
+
+                    // Interrupt any ongoing boot or typing timers so the override executes immediately
+                    if (streamTimerId !== null) { window.clearTimeout(streamTimerId); streamTimerId = null; }
+                    if (delayTimerId !== null) { window.clearTimeout(delayTimerId); delayTimerId = null; }
+                    if (slowTypeTimerId !== null) { window.clearTimeout(slowTypeTimerId); slowTypeTimerId = null; }
+                    if (responseTypeTimerId !== null) { window.clearTimeout(responseTypeTimerId); responseTypeTimerId = null; }
+
+                    consoleReady = false;
+                    promptContainerEl.classList.add("hidden");
+
+                    const separator = "\n--------------------------------------------------------------------------------\n";
+                    const header =
+                        "\n================================================================================\n" +
+                        "[HARDWARE_OVERRIDE // USB_KEY_DETECTED: " + devLabel + "]\n" +
+                        "RESTRICTED ARCHIVE UNLOCKED — DUMPING ALL CLASSIFIED DOSSIERS IN RED...\n" +
+                        "================================================================================\n\n";
+                    const fullDump = header + ALL_DOSSIERS.join(separator) + "\n";
+
+                    autoScrollEnabled = true;
+                    typeOutText(fullDump, 2, function () {
+                        try {
+                            appendLogText("\n", true);
+                            promptContainerEl.classList.remove("hidden");
+                            consoleReady = true;
+                            autoScrollEnabled = true;
+                            smartScrollToBottom();
+                            focusInput();
+                        } catch (err) {
+                            renderFallbackError(err);
+                        }
+                    }, true);
+                } catch (err) {
+                    renderFallbackError(err);
+                }
+            }
+
+            /**
+             * Restores normal Rocket Corp cyan mode when the USB storage key is unplugged.
+             */
+            function handleUsbStorageDisconnect(device) {
+                try {
+                    if (device && Array.isArray(connectedUsbDevices)) {
+                        connectedUsbDevices = connectedUsbDevices.filter(function (item) {
+                            return item !== device;
+                        });
+                    }
+                    if (!usbOverrideActive) return;
+                    if (device && activeUsbDevice && device !== activeUsbDevice) return;
+
+                    usbOverrideActive = false;
+                    activeUsbDevice = null;
+                    document.body.classList.remove("usb-override-active");
+
+                    if (usbDeviceStateEl) {
+                        usbDeviceStateEl.textContent = " // STATUS: LOCKED";
+                    }
+
+                    if (responseTypeTimerId !== null) {
+                        window.clearTimeout(responseTypeTimerId);
+                        responseTypeTimerId = null;
+                    }
+
+                    appendLogText(
+                        "\n================================================================================\n" +
+                        "[HARDWARE_NOTICE // USB_KEY_REMOVED] RE-LOCKING CLASSIFIED ARCHIVE...\n" +
+                        "================================================================================\n\n",
+                        true
+                    );
+
+                    promptContainerEl.classList.remove("hidden");
+                    consoleReady = true;
+                    autoScrollEnabled = true;
+                    smartScrollToBottom();
+                    focusInput();
+                } catch (err) {
+                    renderFallbackError(err);
+                }
+            }
+
+            /**
+             * Requests WebUSB permission from the user (requires a user gesture such as
+             * clicking [AUTHORIZE_USB_KEY], pressing Ctrl+U, or entering the `usb` command).
+             */
+            async function requestUsbStorageAuthorization() {
+                try {
+                    if (!navigator.usb || typeof navigator.usb.requestDevice !== "function") {
+                        appendLogText("\n[USB_BUS_ERR] WebUSB API unavailable in this browser context.\n\n", usbOverrideActive);
+                        smartScrollToBottom();
+                        return;
+                    }
+
+                    let device = null;
+                    try {
+                        // Prefer USB Mass Storage class (0x08) filter first
+                        device = await navigator.usb.requestDevice({
+                            filters: [{ classCode: 8 }]
+                        });
+                    } catch (filterErr) {
+                        // If user cancelled, stop; otherwise fallback to unfiltered device picker
+                        if (filterErr && filterErr.name === "NotFoundError") {
+                            appendLogText("\n[USB_BUS_NOTICE] USB device selection cancelled.\n\n", usbOverrideActive);
+                            smartScrollToBottom();
+                            return;
+                        }
+                        device = await navigator.usb.requestDevice({ filters: [] });
+                    }
+
+                    if (device && isUsbStorageDevice(device)) {
+                        triggerUsbStorageOverride(device);
+                    }
+                } catch (err) {
+                    if (err && err.name === "NotFoundError") {
+                        appendLogText("\n[USB_BUS_NOTICE] No USB device selected.\n\n", usbOverrideActive);
+                        smartScrollToBottom();
+                        return;
+                    }
+                    renderFallbackError(err);
+                }
+            }
+
+            /**
+             * Initializes WebUSB listeners for automatic detection when an authorized USB
+             * storage device is already attached or plugged in at runtime.
+             */
+            function initWebUsbMonitor() {
+                try {
+                    if (!navigator.usb) {
+                        if (usbDeviceStateEl) {
+                            usbDeviceStateEl.textContent = " // STATUS: WEBUSB_UNSUPPORTED";
+                        }
+                        return;
+                    }
+
+                    navigator.usb.addEventListener("connect", function (event) {
+                        try {
+                            if (event && event.device) {
+                                if (!connectedUsbDevices.includes(event.device)) {
+                                    connectedUsbDevices.push(event.device);
+                                }
+                                if (isUsbStorageDevice(event.device)) {
+                                    activeUsbDevice = event.device;
+                                    if (usbDeviceStateEl) {
+                                        const devLabel = (event.device.productName || "USB_STORAGE_KEY").toUpperCase();
+                                        usbDeviceStateEl.textContent = " // STATUS: DEVICE_DETECTED [" + devLabel + "]";
+                                    }
+                                }
+                            }
+                        } catch (err) {
+                            renderFallbackError(err);
+                        }
+                    });
+
+                    navigator.usb.addEventListener("disconnect", function (event) {
+                        try {
+                            handleUsbStorageDisconnect(event ? event.device : null);
+                        } catch (err) {
+                            renderFallbackError(err);
+                        }
+                    });
+
+                    if (typeof navigator.usb.getDevices === "function") {
+                        navigator.usb.getDevices().then(function (devices) {
+                            if (Array.isArray(devices) && devices.length > 0) {
+                                connectedUsbDevices = devices.slice();
+                                const storageDev = devices.find(isUsbStorageDevice) || devices[0];
+                                if (storageDev) {
+                                    activeUsbDevice = storageDev;
+                                    if (usbDeviceStateEl) {
+                                        const devLabel = (storageDev.productName || "USB_STORAGE_KEY").toUpperCase();
+                                        usbDeviceStateEl.textContent = " // STATUS: DEVICE_READY [" + devLabel + "]";
+                                    }
+                                }
+                            }
+                        }).catch(function () {
+                            // Ignore silent permission checks if restricted
+                        });
+                    }
+                } catch (err) {
+                    renderFallbackError(err);
+                }
+            }
+
+            /**
+             * Handles Enter key submission: locks/hides the active prompt, prints the
+             * submitted command line + blank line, types out the response character-by-character,
+             * then adds a blank line and restores the single-line prompt.
+             */
+            async function submitCommand(rawValue) {
+                try {
+                    if (!consoleReady) return;
+
+                    const cmdText = typeof rawValue === "string" ? rawValue : "";
+                    const normalized = cmdText.trim().toLowerCase();
+                    let responseText = "Err: Unknown command";
+                    let isDossierMatch = false;
+
+                    if (normalized === "usb_storage_auth") {
+                        consoleReady = false;
+                        promptContainerEl.classList.add("hidden");
+                        inputEl.value = "";
+
+                        appendLogText(PROMPT_TEXT + cmdText + "\n\n", usbOverrideActive);
+                        autoScrollEnabled = true;
+                        smartScrollToBottom();
+
+                        const detectedUsb = await checkUsbDevicePresent();
+                        if (detectedUsb) {
+                            triggerUsbStorageOverride(detectedUsb);
+                        } else {
+                            typeOutText("Err: Unknown command", RESPONSE_TYPE_INTERVAL_MS, function () {
+                                try {
+                                    appendLogText("\n\n", usbOverrideActive);
+                                    promptContainerEl.classList.remove("hidden");
+                                    consoleReady = true;
+                                    autoScrollEnabled = true;
+                                    smartScrollToBottom();
+                                    focusInput();
+                                } catch (err) {
+                                    renderFallbackError(err);
+                                }
+                            }, usbOverrideActive);
+                        }
+                        return;
+                    } else if (normalized === "usb" || normalized === "usb auth" || normalized === "mount" || normalized === "mount usb") {
+                        consoleReady = false;
+                        promptContainerEl.classList.add("hidden");
+                        inputEl.value = "";
+                        appendLogText(PROMPT_TEXT + cmdText + "\n\n", usbOverrideActive);
+                        await requestUsbStorageAuthorization();
+                        promptContainerEl.classList.remove("hidden");
+                        consoleReady = true;
+                        smartScrollToBottom();
+                        focusInput();
+                        return;
+                    } else if (normalized === "the chosen one" || normalized === "tco" || normalized === "no one") {
+                        responseText = TCO_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "the dark lord" || normalized === "tdl") {
+                        responseText = TDL_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "the second coming" || normalized === "the second comming" || normalized === "tsc") {
+                        responseText = TSC_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "fighting stick figures" || normalized === "fsf" || normalized === "stick gang") {
+                        responseText = FSF_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "yellow") {
+                        responseText = YELLOW_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "red") {
+                        responseText = RED_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "green") {
+                        responseText = GREEN_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "blue") {
+                        responseText = BLUE_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "king orange") {
+                        responseText = KING_ORANGE_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "purple") {
+                        responseText = PURPLE_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "command block") {
+                        responseText = COMMAND_BLOCK_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "block sceptre" || normalized === "block scepter") {
+                        responseText = BLOCK_SCEPTRE_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "minecraft blocks" || normalized === "minecraft block") {
+                        responseText = MINECRAFT_BLOCKS_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "photoshop tools" || normalized === "pst") {
+                        responseText = PHOTOSHOP_TOOLS_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "mitsi") {
+                        responseText = MITSI_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "victim" || normalized === "h4ck3r" || normalized === "hacker") {
+                        responseText = VICTIM_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "aim aol" || normalized === "aim" || normalized === "aol") {
+                        responseText = AIM_AOL_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "the firefox" || normalized === "firefox") {
+                        responseText = FIREFOX_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "noogai3" || normalized === "alan" || normalized === "alan becker") {
+                        responseText = ALAN_BECKER_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "hazard") {
+                        responseText = HAZARD_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "primal") {
+                        responseText = PRIMAL_DOSSIER;
+                        isDossierMatch = true;
+                    } else if (normalized === "ballista") {
+                        responseText = BALLISTA_DOSSIER;
+                        isDossierMatch = true;
+                    }
+
+                    // Lock and hide the active prompt while outputting
+                    consoleReady = false;
+                    promptContainerEl.classList.add("hidden");
+                    inputEl.value = "";
+
+                    // Print submitted command followed by a blank line
+                    appendLogText(PROMPT_TEXT + cmdText + "\n\n", usbOverrideActive);
+                    autoScrollEnabled = true;
+                    smartScrollToBottom();
+
+                    // Animate response character-by-character (in red if USB override is active)
+                    const renderRed = usbOverrideActive && isDossierMatch ? true : usbOverrideActive;
+                    typeOutText(responseText, RESPONSE_TYPE_INTERVAL_MS, function () {
+                        try {
+                            // Add a blank line after the response and restore the active single-line prompt
+                            appendLogText("\n\n", usbOverrideActive);
+                            promptContainerEl.classList.remove("hidden");
+                            consoleReady = true;
+                            autoScrollEnabled = true;
+                            smartScrollToBottom();
+                            focusInput();
+                        } catch (err) {
+                            renderFallbackError(err);
+                        }
+                    }, renderRed);
+                } catch (err) {
+                    renderFallbackError(err);
+                }
+            }
+
+            /**
+             * Slowly types out the console enable banner character-by-character,
+             * then reveals and focuses the single-line horizontal prompt.
+             */
+            function startSlowConsoleActivation() {
+                try {
+                    let idx = 0;
+
+                    function stepBannerChar() {
+                        try {
+                            if (idx < CONSOLE_BANNER.length) {
+                                appendLogText(CONSOLE_BANNER.charAt(idx), usbOverrideActive);
+                                idx += 1;
+                                smartScrollToBottom();
+                                slowTypeTimerId = window.setTimeout(stepBannerChar, SLOW_TYPE_INTERVAL_MS);
+                            } else {
+                                slowTypeTimerId = null;
+                                promptContainerEl.classList.remove("hidden");
+                                consoleReady = true;
+                                autoScrollEnabled = true;
+                                smartScrollToBottom();
+                                focusInput();
+                            }
+                        } catch (err) {
+                            renderFallbackError(err);
+                        }
+                    }
+
+                    stepBannerChar();
+                } catch (err) {
+                    renderFallbackError(err);
+                }
+            }
+
+            /**
+             * Streams the boot sequence and database archive logs at high speed,
+             * then schedules the 6-second post-load pause before console activation.
+             */
+            function startFastBootStream() {
+                try {
+                    if (!logEl || !bootPayloadEl) return;
+                    const fullText = bootPayloadEl.textContent || "";
+                    let cursor = 0;
+
+                    function streamChunk() {
+                        try {
+                            if (usbOverrideActive) return;
+                            if (cursor < fullText.length) {
+                                const nextCursor = Math.min(cursor + CHARS_PER_FAST_TICK, fullText.length);
+                                appendLogText(fullText.slice(cursor, nextCursor), false);
+                                cursor = nextCursor;
+                                smartScrollToBottom();
+                                streamTimerId = window.setTimeout(streamChunk, FAST_STREAM_INTERVAL_MS);
+                            } else {
+                                streamTimerId = null;
+                                delayTimerId = window.setTimeout(startSlowConsoleActivation, POST_STREAM_DELAY_MS);
+                            }
+                        } catch (err) {
+                            renderFallbackError(err);
+                        }
+                    }
+
+                    streamChunk();
+                } catch (err) {
+                    renderFallbackError(err);
+                }
+            }
+
+            // Bind WebUSB authorization click/keyboard handlers
+            if (usbAuthBtnEl) {
+                usbAuthBtnEl.addEventListener("click", function (event) {
+                    event.stopPropagation();
+                    requestUsbStorageAuthorization();
+                });
+                usbAuthBtnEl.addEventListener("keydown", function (event) {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        requestUsbStorageAuthorization();
+                    }
+                });
+            }
+
+            // Global Ctrl+U shortcut to trigger WebUSB storage key authorization
+            document.addEventListener("keydown", function (event) {
+                if ((event.ctrlKey || event.metaKey) && event.key && event.key.toLowerCase() === "u") {
+                    event.preventDefault();
+                    requestUsbStorageAuthorization();
+                }
+            });
+
+            // Bind Enter key on the command input
+            if (inputEl) {
+                inputEl.addEventListener("keydown", function (event) {
+                    try {
+                        if (event.key === "Enter") {
+                            event.preventDefault();
+                            submitCommand(inputEl.value);
+                        }
+                    } catch (err) {
+                        renderFallbackError(err);
+                    }
+                });
+            }
+
+            // Clean up active timers on unload
+            window.addEventListener("beforeunload", function () {
+                if (streamTimerId !== null) window.clearTimeout(streamTimerId);
+                if (delayTimerId !== null) window.clearTimeout(delayTimerId);
+                if (slowTypeTimerId !== null) window.clearTimeout(slowTypeTimerId);
+                if (responseTypeTimerId !== null) window.clearTimeout(responseTypeTimerId);
+            });
+
+            // Start boot sequence and initialize WebUSB storage monitoring
+            startFastBootStream();
+            initWebUsbMonitor();
+        });
+    </script>
+</body>
+</html>
