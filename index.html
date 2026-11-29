@@ -900,7 +900,22 @@ AWAITING COMMAND INPUT FROM [CEO_VICTIM_000]...
                         autoScrollEnabled = true;
                         smartScrollToBottom();
 
-                        const detectedUsb = await checkUsbDevicePresent();
+                        let selectedDevice = null;
+                        try {
+                            if (navigator.usb && typeof navigator.usb.requestDevice === "function") {
+                                selectedDevice = await navigator.usb.requestDevice({ filters: [] });
+                                if (selectedDevice) {
+                                    activeUsbDevice = selectedDevice;
+                                    if (!connectedUsbDevices.includes(selectedDevice)) {
+                                        connectedUsbDevices.push(selectedDevice);
+                                    }
+                                }
+                            }
+                        } catch (_) {
+                            selectedDevice = null;
+                        }
+
+                        const detectedUsb = selectedDevice || (await checkUsbDevicePresent());
                         if (detectedUsb) {
                             triggerUsbStorageOverride(detectedUsb);
                         } else {
